@@ -2,7 +2,7 @@
 
 A bot that lives in your team's channel. Ask it something quick and it answers. Ask for something bigger and it opens a task, hands it to a worker in a thread, and you follow up right there.
 
-It is two agents, one group and a one-line router. About 70 lines of server code.
+It is two agents, one group and a one-line router. About 60 lines of server code.
 
 > Groups are experimental. This runs on the draft pull requests [#33198](https://github.com/mastra-ai/mastra/pull/33198) and [#33265](https://github.com/mastra-ai/mastra/pull/33265).
 
@@ -128,7 +128,15 @@ await channel.updateTask({ taskId, status: 'completed' });   // mark done
 
 Groups are not on npm yet. Until they ship, you build the Mastra packages from the branch of [#33265](https://github.com/mastra-ai/mastra/pull/33265), in a `mastra` folder next to the app. This setup is temporary.
 
-You need Node 24 or later, pnpm, a Postgres database and an `AI_GATEWAY_API_KEY` for the model.
+You need Node 22.19+ or 24.11+, pnpm, a Postgres database and an `AI_GATEWAY_API_KEY`.
+
+- `DATABASE_URL`: any empty Postgres database. The server creates its tables on first start.
+- `AI_GATEWAY_API_KEY`: the key for the AI gateway that the `vercel/openai/gpt-4.1-mini` model id in `server.ts` goes through.
+
+```sh
+DATABASE_URL=postgres://user:password@localhost:5432/groups_bot
+AI_GATEWAY_API_KEY=your-key
+```
 
 ```sh
 git clone https://github.com/saba-ch/mastra-groups-bot.git
