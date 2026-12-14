@@ -1,0 +1,28 @@
+{
+  "name": "mastra-groups-bot",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "server": "node --env-file=.env server.ts",
+    "web": "vite web"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.6",
+    "@mastra/core": "link:mastra/packages/core",
+    "@mastra/hono": "link:mastra/server-adapters/hono",
+    "@mastra/memory": "link:mastra/packages/memory",
+    "@mastra/pg": "link:mastra/stores/pg",
+    "hono": "^4.13.18",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@mastra/client-js": "link:mastra/client-sdks/client-js",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.7"
+  }
+}
