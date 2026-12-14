@@ -1,34 +1,18 @@
-# Build a channel bot on Mastra Groups
+# Building a Grok bot on Mastra Groups
 
-A bot that lives in your team's channel. Ask it something quick and it answers. Ask for something bigger and it opens a task, hands it to a worker in a thread, and you follow up right there.
+> A teammate agent that lives in your channel, in about 60 lines.
 
-It is two agents, one group and a one-line router. About 60 lines of server code.
+Grok bot and Claude Duet put an agent in your team's channel. You ask something quick and it just answers. You ask for real work and it opens a task, a second agent picks it up in a thread, and you keep talking to that agent there until the job is done.
 
-> Groups are experimental. This runs on the draft pull requests [#33198](https://github.com/mastra-ai/mastra/pull/33198) and [#33265](https://github.com/mastra-ai/mastra/pull/33265).
+Here is how to build that on Mastra Groups.
 
 ![The channel with a task, and its thread open](screenshot.png)
 
-## How it behaves
+## A group is the shared room
 
-```
-you:      how many days are in a leap year?
-lead:     A leap year has 366 days.
+A group is a set of agents. A conversation in that group is the room where people and agents talk. Each agent still keeps its own private session, and the conversation only holds what was posted.
 
-you:      write a status update for orders A-1001 and A-1002
-lead:     I have started a task for that.
-          [ Status update for orders A-1001 and A-1002 · working ]
-
-            in the thread
-            worker:  Order A-1001 shipped, tracking PX-48213-QL…
-            you:     and A-1003?
-            worker:  A-1003 is delayed, expected January 8.
-
-you:      click Mark done
-```
-
-## 1. Two agents
-
-The lead reads every post. It answers, stays silent, or makes a task.
+The bot needs two agents. The lead reads every post in the channel:
 
 ```ts
 const lead = new Agent({
@@ -43,7 +27,9 @@ const lead = new Agent({
 });
 ```
 
-The worker does the jobs. It has real tools and its own private session for every thread.
+`PASS` is how an agent stays silent. Groups drop it, so "thanks everyone" doesn't get a reply.
+
+The worker does the jobs. It has real tools and takes as many steps as it needs:
 
 ```ts
 const worker = new Agent({
@@ -57,13 +43,13 @@ and answer follow-up questions there.`,
 });
 ```
 
-## 2. One group, one router
+## The whole bot is one router
 
-The router decides who wakes up for each post. This one line is the whole bot.
+What makes these bots feel right is who wakes up when. Post in the channel and the main agent hears it. Reply in a thread and the agent working there hears it. In Groups that is a router:
 
 ```ts
 new Mastra({
-  storage: new PostgresStore({ ... }),
+  storage,
   agents: { lead, worker },
   groups: {
     bot: new Group({
@@ -78,53 +64,43 @@ new Mastra({
 });
 ```
 
-- A post in the channel wakes the lead.
-- A post in a thread wakes the worker.
-- Agents don't wake each other, so nothing loops.
+A thread has a parent and the channel doesn't. So a person's post in the channel wakes the lead, and a person's post in a thread wakes the worker. Agents don't wake each other, which means nothing loops.
 
-## 3. Tasks and threads come with Groups
+## Tasks and threads come with it
 
-You don't build these. When the lead calls `team_task_create`, Groups do the rest.
+There is no task code to write. When someone asks for real work, the lead makes one tool call:
 
-```
-lead:    team_task_create({ content: "Status update for A-1001 and A-1002",
-                            brief: "Look up both orders. Give tracking and delivery dates…",
-                            assignee: "worker" })
-Groups:  put the task on the lead's message
-Groups:  open a thread on it, starting with the brief
-Groups:  wake the worker
+```ts
+team_task_create({
+  content: 'Status update for orders A-1001 and A-1002',
+  brief: 'Look up both orders. Give tracking numbers and delivery dates.',
+  assignee: 'worker',
+})
 ```
 
-The thread stays open until someone marks the task done.
+Groups put the task on the lead's message, open a thread on it that starts with the brief, and wake the worker. The title is what people see on the task. The brief is what the worker is told.
 
-## 4. The client
+The worker answers in the thread. You can reply there to ask for more, and the thread stays open until a person marks the task done.
 
-The web app is five calls.
+## The app is five calls
+
+The web app talks to the group through `@mastra/client-js`. This is all of it:
 
 ```ts
 const channel = new MastraClient({ baseUrl }).getGroup('bot').getConversation('channel');
 
-await channel.post({ content });                             // send a message
-await channel.details();                                     // read messages
-await channel.listTasks();                                   // read tasks
-await channel.subscribe(signal);                             // live updates, threads included
-await channel.updateTask({ taskId, status: 'completed' });   // mark done
+await channel.post({ content });
+await channel.details();
+await channel.listTasks();
+await channel.subscribe(signal);
+await channel.updateTask({ taskId, status: 'completed' });
 ```
 
-## What you get for free
+`subscribe` carries the channel and its threads, so an open thread updates live.
 
-- **Private agent sessions.** The channel holds only what was posted. Each agent's tool calls and reasoning stay in its own thread.
-- **Silence.** An agent that outputs `PASS` posts nothing.
-- **Storage.** It uses the memory tables you already have.
-- **Slack and Discord.** A group can be connected to a chat platform with `channels`.
+## Get started
 
-## Not there yet
-
-- No sandbox per task.
-- Three task states: pending, in progress, completed.
-- Every person is named "You".
-
-## Run it
+Groups are experimental. The bot runs on two draft pull requests, [#33198](https://github.com/mastra-ai/mastra/pull/33198) for Groups and [#33265](https://github.com/mastra-ai/mastra/pull/33265) for the changes this bot needed.
 
 Groups are not on npm yet. Until they ship, you build the Mastra packages from the branch of [#33265](https://github.com/mastra-ai/mastra/pull/33265), in a `mastra` folder next to the app. This setup is temporary.
 
